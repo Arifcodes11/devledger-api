@@ -5,9 +5,9 @@
  *   DATABASE_URL       Neon pooled connection string (runtime queries)
  *   DIRECT_URL         Neon direct connection string (Prisma migrations)
  *   BETTER_AUTH_SECRET Long random secret used to sign sessions
- *   SERVER_URL         Public URL of this API, e.g. https://devledger-api.onrender.com
+ *   SERVER_URL         Public URL of this API, e.g. https://devledger-api-ynsy.onrender.com
  *   WEB_CLIENT_URL     Frontend origin(s), comma-separated,
- *                      e.g. https://devledger-web.vercel.app
+ *                      e.g. https://getdevledger.vercel.app
  * Optional:
  *   PORT               Port to listen on (Render injects this; default 3000)
  */

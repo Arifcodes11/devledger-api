@@ -10,8 +10,8 @@
  * Usage (against Neon):
  *   DATABASE_URL="<neon pooled url>" DIRECT_URL="<neon direct url>" \
  *   BETTER_AUTH_SECRET="<same secret as Render>" \
- *   SERVER_URL="https://devledger-api.onrender.com" \
- *   WEB_CLIENT_URL="https://devledger-web.vercel.app" \
+ *   SERVER_URL="https://devledger-api-ynsy.onrender.com" \
+ *   WEB_CLIENT_URL="https://getdevledger.vercel.app" \
  *   npm run seed
  *
  * Or put those values in .env and simply run: npm run seed

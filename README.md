@@ -8,11 +8,12 @@ AI search. Hono + Prisma + BetterAuth on Postgres, deployed on free tiers.
 - **Live API:** https://devledger-api-ynsy.onrender.com · health: [`/health`](https://devledger-api-ynsy.onrender.com/health)
 - **Frontend:** [devledger-web](https://github.com/Arifcodes11/devledger-web) — live app https://getdevledger.vercel.app
 - **Built:** 2025
+- Individual academic project — built solo (2025)
 
 > This repo is the **backend only**. The frontend lives in [devledger-web](https://github.com/Arifcodes11/devledger-web).
 - **Demo login:** `demo@devledger.app` / `Demo@12345`
 
-<p align="center"><img src="docs/screenshot.jpg" alt="DevLedger" width="720"></p>
+<p align="center"><img src="docs/screenshot.jpg" alt="DevLedger frontend" width="720"><br /><sub>DevLedger frontend — <a href="https://getdevledger.vercel.app">getdevledger.vercel.app</a> (this repo is the API behind it)</sub></p>
 
 ## Features
 
@@ -153,3 +154,5 @@ long-term at no cost.
 ## Author
 
 Built by [Mohammed Arif](https://github.com/Arifcodes11).
+
+© 2025 Mohammed Arif. All rights reserved.
