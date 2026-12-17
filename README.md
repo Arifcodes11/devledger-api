@@ -6,7 +6,7 @@ Backend for DevLedger, a Hacker News 2.0 community with natural-language
 AI search. Hono + Prisma + BetterAuth on Postgres, deployed on free tiers.
 
 - **Live API:** https://devledger-api-ynsy.onrender.com · health: [`/health`](https://devledger-api-ynsy.onrender.com/health)
-- **Frontend:** [devledger-web](https://github.com/Arifcodes11/devledger-web) — live app https://devledger-web.vercel.app
+- **Frontend:** [devledger-web](https://github.com/Arifcodes11/devledger-web) — live app https://getdevledger.vercel.app
 - **Built:** 2025
 
 > This repo is the **backend only**. The frontend lives in [devledger-web](https://github.com/Arifcodes11/devledger-web).
@@ -76,7 +76,7 @@ Render (this repo, Hono API) ──► Neon Postgres (pooled runtime / direct mi
 | `DIRECT_URL` | Yes | Neon **direct** connection string (migrations) |
 | `BETTER_AUTH_SECRET` | Yes | Long random secret (`openssl rand -base64 32`) |
 | `SERVER_URL` | Yes | Public URL of this API, e.g. `https://devledger-api-ynsy.onrender.com` |
-| `WEB_CLIENT_URL` | Yes | Frontend origin(s), comma-separated, e.g. `https://devledger-web.vercel.app` |
+| `WEB_CLIENT_URL` | Yes | Frontend origin(s), comma-separated, e.g. `https://getdevledger.vercel.app` |
 | `PORT` | No | Injected by Render; defaults to 3000 |
 | `GEMINI_API_KEY` | No | Enables Gemini answers for AI search (free key from Google AI Studio) |
 | `GEMINI_MODEL` | No | Defaults to `gemini-2.5-flash` |
@@ -109,7 +109,7 @@ Safe to re-run — existing rows are skipped.
 DATABASE_URL="<neon pooled>" DIRECT_URL="<neon direct>" \
 BETTER_AUTH_SECRET="<render secret>" \
 SERVER_URL="https://devledger-api-ynsy.onrender.com" \
-WEB_CLIENT_URL="https://devledger-web.vercel.app" \
+WEB_CLIENT_URL="https://getdevledger.vercel.app" \
 npm run seed
 ```
 
