@@ -5,8 +5,8 @@
 Backend for DevLedger, a Hacker News 2.0 community with natural-language
 AI search. Hono + Prisma + BetterAuth on Postgres, deployed on free tiers.
 
-- **Live API:** https://devledger-api.onrender.com · health: [`/health`](https://devledger-api.onrender.com/health)
-- **Web app:** https://devledger-web.vercel.app (separate repo: `devledger-web`)
+- **Live API:** https://devledger-api-ynsy.onrender.com · health: [`/health`](https://devledger-api-ynsy.onrender.com/health)
+- **Web app:** https://devledger-gray.vercel.app (separate repo: `devledger-web`)
 - **Demo login:** `demo@devledger.app` / `Demo@12345`
 
 ## Features
@@ -70,8 +70,8 @@ Render (this repo, Hono API) ──► Neon Postgres (pooled runtime / direct mi
 | `DATABASE_URL` | Yes | Neon **pooled** connection string (runtime) |
 | `DIRECT_URL` | Yes | Neon **direct** connection string (migrations) |
 | `BETTER_AUTH_SECRET` | Yes | Long random secret (`openssl rand -base64 32`) |
-| `SERVER_URL` | Yes | Public URL of this API, e.g. `https://devledger-api.onrender.com` |
-| `WEB_CLIENT_URL` | Yes | Frontend origin(s), comma-separated, e.g. `https://devledger-web.vercel.app` |
+| `SERVER_URL` | Yes | Public URL of this API, e.g. `https://devledger-api-ynsy.onrender.com` |
+| `WEB_CLIENT_URL` | Yes | Frontend origin(s), comma-separated, e.g. `https://devledger-gray.vercel.app` |
 | `PORT` | No | Injected by Render; defaults to 3000 |
 | `GEMINI_API_KEY` | No | Enables Gemini answers for AI search (free key from Google AI Studio) |
 | `GEMINI_MODEL` | No | Defaults to `gemini-2.5-flash` |
@@ -103,8 +103,8 @@ Safe to re-run — existing rows are skipped.
 # Against Neon, with the same env as production:
 DATABASE_URL="<neon pooled>" DIRECT_URL="<neon direct>" \
 BETTER_AUTH_SECRET="<render secret>" \
-SERVER_URL="https://devledger-api.onrender.com" \
-WEB_CLIENT_URL="https://devledger-web.vercel.app" \
+SERVER_URL="https://devledger-api-ynsy.onrender.com" \
+WEB_CLIENT_URL="https://devledger-gray.vercel.app" \
 npm run seed
 ```
 
@@ -122,7 +122,7 @@ npm run seed
   `WEB_CLIENT_URL` must be the Vercel URL.
 
 **Web — Vercel:** deploy `devledger-web` with
-`NEXT_PUBLIC_SERVER_URL=https://devledger-api.onrender.com`.
+`NEXT_PUBLIC_SERVER_URL=https://devledger-api-ynsy.onrender.com`.
 
 Render free services sleep when idle — first request can take ~a minute;
 `/health` is handy for checking whether it is awake.
