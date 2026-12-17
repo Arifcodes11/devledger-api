@@ -1,12 +1,12 @@
-// import { betterAuth } from "better-auth";
-import {
-  betterAuthSecret,
-  serverUrl,
-  webClientUrl,
-} from "../../utils/environment";
+import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { prismaClient } from "../prisma";
-import { betterAuth } from "better-auth";
+import {
+  allowedOrigins,
+  betterAuthSecret,
+  isLocalServer,
+  serverUrl,
+} from "../../utils/environment";
 
 export const betterAuthClient = betterAuth({
   baseURL: serverUrl,
@@ -17,22 +17,40 @@ export const betterAuthClient = betterAuth({
     provider: "postgresql",
   }),
 
-  trustedOrigins: [serverUrl, webClientUrl],
+  // Frontend (Vercel) + this API (Render) + localhost dev origins.
+  trustedOrigins: allowedOrigins,
 
   advanced: {
-    defaultCookieAttributes: {
-      sameSite: "none", // ✅ for cross-site cookies
-      secure: true,     // ✅ must be true for SameSite: none
-      httpOnly: true,
-      path: "/",
-    },
+    // The frontend (*.vercel.app) and API (*.onrender.com) are cross-site,
+    // so the session cookie must be SameSite=None; Secure in production.
+    // Locally (http://localhost) that combination is relaxed for dev.
+    defaultCookieAttributes: isLocalServer
+      ? {
+          sameSite: "lax" as const,
+          secure: false,
+          httpOnly: true,
+          path: "/",
+        }
+      : {
+          sameSite: "none" as const,
+          secure: true,
+          httpOnly: true,
+          path: "/",
+        },
     crossSubDomainCookies: {
-      enabled: false, // ❌ not using same root domain (e.g. *.insight360.info)
+      enabled: false,
     },
   },
 
   user: {
     modelName: "User",
+    additionalFields: {
+      about: {
+        type: "string",
+        required: false,
+        input: false,
+      },
+    },
   },
   session: {
     modelName: "Session",
@@ -49,5 +67,6 @@ export const betterAuthClient = betterAuth({
   },
   emailAndPassword: {
     enabled: true,
+    minPasswordLength: 8,
   },
 });

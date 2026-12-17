@@ -1,48 +1,55 @@
+import { HTTPException } from "hono/http-exception";
+import { getPagination } from "../../../extras/pagination";
+import { publicUserSelect } from "../../../extras/public-user";
 import { prismaClient } from "../../../integration/prisma";
 import { createSecureRoute } from "../../middleware/session-middleware";
-import { getPagination } from "../../../extras/pagination";
 
 export const feedRoute = createSecureRoute();
 
-
+// GET /feeds?page=1&limit=10 — latest posts, newest first (authenticated)
 feedRoute.get("", async (context) => {
-  const user = context.get("user");
-
-  // Get pagination parameters
   const { page, limit, skip } = getPagination(context);
 
-  const latestPosts = await prismaClient.post.findMany({
-    include: {
-      author: true,
-    },
-    orderBy: {
-      createdAt: "desc",
-    },
-    take: limit,
-    skip: skip,
-  });
+  const [data, total] = await Promise.all([
+    prismaClient.post.findMany({
+      include: { author: { select: publicUserSelect } },
+      orderBy: { createdAt: "desc" },
+      take: limit,
+      skip,
+    }),
+    prismaClient.post.count(),
+  ]);
+
+  const totalPages = Math.max(1, Math.ceil(total / limit));
 
   return context.json({
     page,
     limit,
-    data: latestPosts,
+    total,
+    totalPages,
+    hasNextPage: page < totalPages,
+    data,
   });
 });
 
+// DELETE /feeds/:postId — delete your own post (authenticated)
 feedRoute.delete("/:postId", async (context) => {
-  const { postId} = context.req.param();
-    const user = context.get("user");
-    const post = await prismaClient.post.delete({
-      where: {
-        id: postId,
-        authorId: user.id,
-      },
-      include: {
-        author: true,
-      },
-    });
+  const { postId } = context.req.param();
+  const user = context.get("user");
 
-    return context.json(post);
-   
+  const existing = await prismaClient.post.findFirst({
+    where: { id: postId, authorId: user.id },
+    select: { id: true },
+  });
+
+  if (!existing) {
+    throw new HTTPException(404, { message: "Post not found" });
+  }
+
+  const post = await prismaClient.post.delete({
+    where: { id: postId },
+    include: { author: { select: publicUserSelect } },
+  });
+
+  return context.json(post);
 });
-

@@ -1,77 +1,28 @@
-// import { serve } from "@hono/node-server";
-// import { Hono } from "hono";
-// import { logger } from "hono/logger";
-// import { authenticationsRoute } from "./routes/authentications";
-// import { cors } from "hono/cors";
-// import { webClientUrl } from "./utils/environment";
-// import { feedRoute } from "./routes/posts/feed";
-// import { userRoute } from "./routes/user";
-// import { likesRoute } from "./routes/likes";
-// import { commentRoute } from "./routes/comments";
-// import { unSecurePostsRoute } from "./routes/UnsecurePost";
-// import { postsRoute } from "./routes/posts";
-// import { unSecureUserRoute } from "./routes/unSecureUser";
-// import { searchRoute } from "./routes/posts/search";
-
-// const allRoutes = new Hono();
-
-
-// allRoutes.use(
-//   cors({
-//     origin: [webClientUrl, 'http://localhost:5173', 'http://localhost:3000', 'http://localhost:4000'],
-//     allowMethods: ["GET", "POST", "PATCH", "PUT", "DELETE", "OPTIONS"],
-//     allowHeaders: ["Authorization", "Content-Type"],
-//     exposeHeaders: ["Content-Length"],
-//     credentials: true,
-//     maxAge: 600,
-//   })
-// );
-
-
-// allRoutes.use("*", logger());
-// allRoutes.route("/authentication", authenticationsRoute);
-// allRoutes.route("/posts", unSecurePostsRoute);
-// allRoutes.route("/users-profile", unSecureUserRoute);
-// allRoutes.route("/feeds/search", searchRoute);
-// allRoutes.route("/posts", postsRoute);
-// allRoutes.route("/feeds", feedRoute);
-// allRoutes.route("/profile", userRoute);
-// allRoutes.route("/likes", likesRoute);
-// allRoutes.route("/comments", commentRoute);
-
-// serve(allRoutes, ({ port }) => {
-//   console.log(`Running at http//:localhost:${port}`);
-// });
 import { serve } from "@hono/node-server";
 import { Hono } from "hono";
-import { logger } from "hono/logger";
 import { cors } from "hono/cors";
+import { HTTPException } from "hono/http-exception";
+import { logger } from "hono/logger";
 
 import { authenticationsRoute } from "./routes/authentications";
-import { webClientUrl } from "./utils/environment";
+import { commentReadRoute, commentRoute } from "./routes/comments";
+import { likesReadRoute, likesRoute } from "./routes/likes";
 import { feedRoute } from "./routes/posts/feed";
-import { userRoute } from "./routes/user";
-import { likesRoute } from "./routes/likes";
-import { commentRoute } from "./routes/comments";
-import { unSecurePostsRoute } from "./routes/UnsecurePost";
-import { postsRoute } from "./routes/posts";
-import { unSecureUserRoute } from "./routes/unSecureUser";
 import { searchRoute } from "./routes/posts/search";
+import { aiSearchRoute } from "./routes/posts/ai-search";
+import { postsRoute } from "./routes/posts";
+import { unSecurePostsRoute } from "./routes/UnsecurePost";
+import { unSecureUserRoute } from "./routes/unSecureUser";
+import { userRoute } from "./routes/user";
+import { allowedOrigins, port } from "./utils/environment";
 
 const app = new Hono();
 
-// ✅ Optional test route for health check
-app.get("/", (c) => c.text("✅ API is running"));
-
-// ✅ CORS setup
 app.use(
   cors({
     origin: (origin) => {
-      const allowed = [webClientUrl, "http://localhost:5173", "http://localhost:3000", "http://localhost:4000"];
-      if (allowed.includes(origin ?? "")) {
-        return origin;
-      }
-      return null;
+      if (!origin) return null;
+      return allowedOrigins.includes(origin) ? origin : null;
     },
     allowMethods: ["GET", "POST", "PATCH", "PUT", "DELETE", "OPTIONS"],
     allowHeaders: ["Authorization", "Content-Type"],
@@ -83,19 +34,53 @@ app.use(
 
 app.use("*", logger());
 
-app.route("/authentication", authenticationsRoute);
-app.route("/posts", unSecurePostsRoute);
-app.route("/users-profile", unSecureUserRoute);
-app.route("/feeds/search", searchRoute);
-app.route("/posts", postsRoute);
-app.route("/feeds", feedRoute);
-app.route("/profile", userRoute);
-app.route("/likes", likesRoute);
-app.route("/comments", commentRoute);
+app.get("/", (c) =>
+  c.json({ service: "devledger-api", status: "ok", health: "/health" })
+);
 
-// ✅ Bind to correct hostname and port for Azure
-serve({
-  fetch: app.fetch,
-  port: process.env.PORT ? Number(process.env.PORT) : 3000,
-  hostname: "0.0.0.0",
+app.get("/health", (c) =>
+  c.json({
+    status: "ok",
+    service: "devledger-api",
+    timestamp: new Date().toISOString(),
+  })
+);
+
+// BetterAuth handler (sign-up / sign-in / sign-out / get-session, ...)
+app.route("/authentication", authenticationsRoute);
+
+// Public reads
+app.route("/posts", unSecurePostsRoute); // GET /posts/:postId
+app.route("/users-profile", unSecureUserRoute); // GET /users-profile/:userId
+app.route("/feeds/search", searchRoute); // GET /feeds/search?q=
+app.route("/comments", commentReadRoute); // GET /comments/:postId, /comments/count/:postId
+app.route("/likes", likesReadRoute); // GET /likes/:postId (liked flag if logged in)
+
+// Authenticated routes
+app.route("/posts", postsRoute); // POST /posts
+app.route("/feeds/ai-search", aiSearchRoute); // POST /feeds/ai-search (natural-language)
+app.route("/feeds", feedRoute); // GET /feeds, DELETE /feeds/:postId
+app.route("/profile", userRoute); // GET/PATCH /profile/me
+app.route("/likes", likesRoute); // POST/DELETE /likes/:postId
+app.route("/comments", commentRoute); // POST/PATCH/DELETE comments
+
+app.notFound((c) => c.json({ message: "Not found" }, 404));
+
+app.onError((error, c) => {
+  if (error instanceof HTTPException) {
+    return c.json({ message: error.message }, error.status);
+  }
+  console.error(error);
+  return c.json({ message: "Internal server error" }, 500);
 });
+
+serve(
+  {
+    fetch: app.fetch,
+    port,
+    hostname: "0.0.0.0",
+  },
+  (info) => {
+    console.log(`DevLedger API listening on http://0.0.0.0:${info.port}`);
+  }
+);

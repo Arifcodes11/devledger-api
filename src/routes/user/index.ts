@@ -1,8 +1,13 @@
+import { zValidator } from "@hono/zod-validator";
 import { HTTPException } from "hono/http-exception";
-import { createSecureRoute } from "../middleware/session-middleware";
+import { z } from "zod";
+import { publicUserSelect } from "../../extras/public-user";
 import { prismaClient } from "../../integration/prisma";
+import { createSecureRoute } from "../middleware/session-middleware";
 
 export const userRoute = createSecureRoute();
+
+// GET /profile/me — your profile with posts, liked posts, commented posts
 userRoute.get("/me", async (context) => {
   const user = context.get("user");
 
@@ -10,52 +15,23 @@ userRoute.get("/me", async (context) => {
     where: { id: user.id },
     include: {
       posts: {
-        include: { author: true },
+        include: { author: { select: publicUserSelect } },
         orderBy: { createdAt: "desc" },
       },
       Like: {
-        include: {
-          post: {
-            select: {
-              id: true,
-              title: true,
-            },
-          },
-        },
+        include: { post: { select: { id: true, title: true } } },
         orderBy: { createdAt: "desc" },
       },
       Comment: {
-        include: {
-          post: {
-            select: {
-              id: true,
-              title: true,
-            },
-          },
-        },
+        include: { post: { select: { id: true, title: true } } },
         orderBy: { createdAt: "desc" },
       },
     },
   });
 
   if (!getUser) {
-    throw new HTTPException(404, {
-      message: "User not found",
-    });
+    throw new HTTPException(404, { message: "User not found" });
   }
-
-  const likedPosts = getUser.Like.map((like) => ({
-    postId: like.post.id,
-    title: like.post.title,
-    likedAt: like.createdAt,
-  }));
-
-  const commentedPosts = getUser.Comment.map((comment) => ({
-    postId: comment.post?.id,
-    title: comment.post?.title,
-    commentText: comment.content,
-    commentedAt: comment.createdAt,
-  }));
 
   return context.json({
     user: {
@@ -64,31 +40,61 @@ userRoute.get("/me", async (context) => {
       email: getUser.email,
       about: getUser.about,
       image: getUser.image,
-      createdAt: getUser.createdAt, 
+      createdAt: getUser.createdAt,
       posts: getUser.posts,
-      likedPosts,
-      commentedPosts,
+      likedPosts: getUser.Like.map((like) => ({
+        postId: like.post.id,
+        title: like.post.title,
+        likedAt: like.createdAt,
+      })),
+      commentedPosts: getUser.Comment.filter((comment) => comment.post).map(
+        (comment) => ({
+          postId: comment.post!.id,
+          title: comment.post!.title,
+          commentText: comment.content,
+          commentedAt: comment.createdAt,
+        })
+      ),
     },
   });
 });
 
-  
-userRoute.patch("/me", async (context) => {
-    const user = context.get("user");
-    const data = await context.req.json();
-    const updateUser = await prismaClient.user.update({
-        where: {
-            id: user.id
-        },
-        data: {
-            name: data.name,
-          about: data.about,
-          image: data.image,
-            email: data.email,
-            
-        }
-    });
-    return context.json({
-        user: updateUser
-    });
+const updateProfileSchema = z.object({
+  name: z.string().trim().min(1).max(80).optional(),
+  about: z.string().trim().max(500).nullable().optional(),
+  image: z
+    .union([z.string().trim().url(), z.literal("")])
+    .nullable()
+    .optional(),
+  // Email is intentionally not editable here: changing it must go through
+  // the auth provider's verified flow, not a plain profile update.
 });
+
+// PATCH /profile/me — update name / about / avatar URL
+userRoute.patch(
+  "/me",
+  zValidator("json", updateProfileSchema),
+  async (context) => {
+    const user = context.get("user");
+    const data = context.req.valid("json");
+
+    const updateUser = await prismaClient.user.update({
+      where: { id: user.id },
+      data: {
+        ...(data.name !== undefined ? { name: data.name } : {}),
+        ...(data.about !== undefined ? { about: data.about || null } : {}),
+        ...(data.image !== undefined ? { image: data.image || null } : {}),
+      },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        about: true,
+        image: true,
+        createdAt: true,
+      },
+    });
+
+    return context.json({ user: updateUser });
+  }
+);

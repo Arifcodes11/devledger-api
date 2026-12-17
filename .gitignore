@@ -1,19 +1,14 @@
-# dev
-.yarn/
-!.yarn/releases
-.vscode/*
-!.vscode/launch.json
-!.vscode/*.code-snippets
-.idea/workspace.xml
-.idea/usage.statistics.xml
-.idea/shelf
-
 # deps
 node_modules/
 
-# env
+# build output (never commit dist/)
+dist/
+src/generated/
+
+# env (keep the example, never real secrets)
 .env
-.env.production
+.env.*
+!.env.example
 
 # logs
 logs/
@@ -26,7 +21,11 @@ lerna-debug.log*
 
 # misc
 .DS_Store
-
-
-# generated
-src/generated/
+.vscode/*
+!.vscode/launch.json
+!.vscode/*.code-snippets
+.idea/workspace.xml
+.idea/usage.statistics.xml
+.idea/shelf
+.yarn/
+!.yarn/releases

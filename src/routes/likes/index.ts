@@ -1,112 +1,84 @@
 import { HTTPException } from "hono/http-exception";
 import { prismaClient } from "../../integration/prisma";
-import { createSecureRoute } from "../middleware/session-middleware";
+import {
+  createOptionalAuthRoute,
+  createSecureRoute,
+} from "../middleware/session-middleware";
 
-export const likesRoute = createSecureRoute();
+/**
+ * GET /likes/:postId — public count; `liked` reflects the caller when
+ * a session cookie is present, otherwise false.
+ */
+export const likesReadRoute = createOptionalAuthRoute();
 
-// Update the POST route handler
-likesRoute.post("/:postId", async (context) => {
-  const { postId } = context.req.param();
-  const user = context.get("user");
-
-  // Check if post exists
-  const post = await prismaClient.post.findUnique({
-      where: { id: postId }
-  });
-  if (!post) {
-      throw new HTTPException(404, { message: "Post not found" });
-  }
-
-  // Check for existing like first
-  const existingLike = await prismaClient.like.findUnique({
-      where: {
-          postId_userId: {
-              postId,
-              userId: user.id
-          }
-      }
-  });
-
-  if (existingLike) {
-      throw new HTTPException(409, {
-          message: "You've already liked this post"
-      });
-  }
-
-  // Create new like if it doesn't exist
-  const like = await prismaClient.like.create({
-      data: {
-          postId,
-          userId: user.id
-      }
-  });
-
-  return context.json(like);
-});
-
-likesRoute.get("/:postId", async (context) => {
+likesReadRoute.get("/:postId", async (context) => {
   const { postId } = context.req.param();
   const user = context.get("user");
 
   const post = await prismaClient.post.findUnique({
     where: { id: postId },
-    include: { author: true },
+    select: { id: true },
   });
-
   if (!post) {
     throw new HTTPException(404, { message: "Post not found" });
   }
 
-  const like = await prismaClient.like.findFirst({
-    where: {
-      postId,
-      userId: user.id,
-    },
-  });
+  const [like, count] = await Promise.all([
+    user
+      ? prismaClient.like.findFirst({ where: { postId, userId: user.id } })
+      : Promise.resolve(null),
+    prismaClient.like.count({ where: { postId } }),
+  ]);
 
-  const totalLikes = await prismaClient.like.count({
-    where: { postId },
-  });
-
-  return context.json({
-    liked: !!like,
-    count: totalLikes,
-  });
+  return context.json({ liked: !!like, count });
 });
 
-// Update the DELETE route handler
+/** Authenticated like / unlike. */
+export const likesRoute = createSecureRoute();
+
+// POST /likes/:postId
+likesRoute.post("/:postId", async (context) => {
+  const { postId } = context.req.param();
+  const user = context.get("user");
+
+  const post = await prismaClient.post.findUnique({
+    where: { id: postId },
+    select: { id: true },
+  });
+  if (!post) {
+    throw new HTTPException(404, { message: "Post not found" });
+  }
+
+  const existingLike = await prismaClient.like.findUnique({
+    where: { postId_userId: { postId, userId: user.id } },
+  });
+  if (existingLike) {
+    throw new HTTPException(409, {
+      message: "You've already liked this post",
+    });
+  }
+
+  const like = await prismaClient.like.create({
+    data: { postId, userId: user.id },
+  });
+  return context.json(like, 201);
+});
+
+// DELETE /likes/:postId
 likesRoute.delete("/:postId", async (context) => {
   const { postId } = context.req.param();
   const user = context.get("user");
 
-  // Simplified check - no need to fetch full post
   const existingLike = await prismaClient.like.findUnique({
-    where: {
-      postId_userId: {
-        postId,
-        userId: user.id
-      }
-    }
+    where: { postId_userId: { postId, userId: user.id } },
   });
-
   if (!existingLike) {
-    return context.json({ 
-      success: false,
-      message: "Like not found" 
-    }, 404); // Return proper 404 status
+    throw new HTTPException(404, { message: "Like not found" });
   }
 
   await prismaClient.like.delete({
-    where: {
-      postId_userId: {
-        postId,
-        userId: user.id
-      }
-    }
+    where: { postId_userId: { postId, userId: user.id } },
   });
 
-  return context.json({ 
-    success: true,
-    message: "Like removed" 
-  });
+  return context.json({ success: true, message: "Like removed" });
 });

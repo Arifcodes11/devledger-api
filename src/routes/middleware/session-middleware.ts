@@ -11,42 +11,59 @@ export type SecureSession = {
   };
 };
 
+export type OptionalSession = {
+  Variables: {
+    user: User | null;
+    session: Session | null;
+  };
+};
+
 export const createUnsecureRoute = (): Hono => {
-  const route = new Hono();
-  return route;
+  return new Hono();
 };
 
 export const createSecureRoute = (): Hono<SecureSession> => {
   const route = new Hono<SecureSession>();
-
   route.use(authenticationMiddleware);
+  return route;
+};
 
+/** Route group where a session is read when present but not required. */
+export const createOptionalAuthRoute = (): Hono<OptionalSession> => {
+  const route = new Hono<OptionalSession>();
+  route.use(optionalAuthenticationMiddleware);
   return route;
 };
 
 export const authenticationMiddleware = createMiddleware<SecureSession>(
   async (context, next) => {
+    const session = await betterAuthClient.api.getSession({
+      headers: context.req.raw.headers,
+    });
+
+    if (!session) {
+      throw new HTTPException(401, {
+        message: "You must be logged in to do that.",
+      });
+    }
+
+    context.set("user", session.user as User);
+    context.set("session", session.session as Session);
+    return next();
+  }
+);
+
+export const optionalAuthenticationMiddleware =
+  createMiddleware<OptionalSession>(async (context, next) => {
     try {
-      console.log("Authentication middleware called");
       const session = await betterAuthClient.api.getSession({
         headers: context.req.raw.headers,
       });
-
-      if (!session) {
-        console.log("No session found");
-        throw new HTTPException(401, { message: "No session found" });
-      }
-
-      console.log("Session found for user:", session.user.id);
-      context.set("user", session.user as User);
-      context.set("session", session.session as Session);
-      return await next();
-    } catch (error) {
-      console.error("Authentication error:", error);
-      if (error instanceof HTTPException) {
-        throw error;
-      }
-      throw new HTTPException(401, { message: "Authentication failed" });
+      context.set("user", (session?.user as User) ?? null);
+      context.set("session", (session?.session as Session) ?? null);
+    } catch {
+      context.set("user", null);
+      context.set("session", null);
     }
-  }
-);
+    return next();
+  });

@@ -1,103 +1,144 @@
-# 📰 HackerNews Clone
+# DevLedger — API
 
-A full-stack **HackerNews Clone** built as part of the DevIntern Challenge, mimicking core features of the popular news aggregation site, including **authentication**, **post creation**, **comments**, and **likes**. Built using **Node.js**, **Hono**, **Prisma**, **Supabase**, and **Neon.tech**.
+**Technology news and discussion for engineers.**
 
----
+Backend for DevLedger, a Hacker News 2.0 community with natural-language
+AI search. Hono + Prisma + BetterAuth on Postgres, deployed on free tiers.
 
-## 🔧 Tech Stack
+- **Live API:** https://devledger-api.onrender.com · health: [`/health`](https://devledger-api.onrender.com/health)
+- **Web app:** https://devledger-web.vercel.app (separate repo: `devledger-web`)
+- **Demo login:** `demo@devledger.app` / `Demo@12345`
 
-- **Backend Framework:** [Hono](https://hono.dev/) (Fast, lightweight web framework)
-- **ORM:** [Prisma](https://www.prisma.io/)
-- **Database:** PostgreSQL (via [Neon.tech](https://neon.tech/))
-- **Authentication:** [Supabase Auth](https://supabase.com/)
-- **API Testing:** Postman / Thunder Client
-- **Deployment:** Local / Supabase / Neon
+## Features
 
----
+- Email/password auth with BetterAuth (cross-site session cookies)
+- Posts, paginated feed, comments (CRUD), likes, profiles
+- **Natural-language AI search** (`POST /feeds/ai-search`): TF-IDF cosine
+  ranking over post titles, bodies and comments with stemming, stop-words
+  and a developer synonym map; optional Gemini-generated answer grounded
+  in the top results, extractive summary otherwise — works with no key
+- Keyword search, ownership checks on every mutation, public responses
+  never expose user emails, clear env validation at startup
 
-## 📦 Features
+## Stack
 
-- 🔐 **User Authentication**
-  - Signup and Login using Supabase Auth
-  - Secure JWT-based session handling
+Node.js 22 · TypeScript · Hono · Prisma 6 · PostgreSQL (Neon) ·
+BetterAuth · Zod
 
-- 📝 **Posts**
-  - Create, Read, Update, Delete (CRUD) functionality
-  - Posts sorted by newest first
+## Architecture
 
-- 💬 **Comments**
-  - Add and view comments on posts
-  - Nested structure supported
+```
+Vercel (devledger-web, Next.js)
+   │  fetch + credentials:"include"
+   ▼
+Render (this repo, Hono API) ──► Neon Postgres (pooled runtime / direct migrations)
+   │
+   └────► Gemini API (optional, AI-search answers only)
+```
 
-- ❤️ **Likes**
-  - Like/unlike posts
-  - View like counts
+## API
 
----
+| Method | Endpoint | Auth | Description |
+| --- | --- | --- | --- |
+| GET | `/health` | — | Health check |
+| POST | `/authentication/sign-up/email` | — | Sign up (BetterAuth) |
+| POST | `/authentication/sign-in/email` | — | Log in (BetterAuth) |
+| POST | `/authentication/sign-out` | Cookie | Log out (BetterAuth) |
+| GET | `/authentication/get-session` | Cookie | Current session (BetterAuth) |
+| GET | `/feeds?page=1&limit=10` | Yes | Latest posts, paginated (`total`, `totalPages`) |
+| POST | `/posts` | Yes | Create a post `{title, text}` |
+| GET | `/posts/:postId` | — | Single post |
+| DELETE | `/feeds/:postId` | Yes (author) | Delete your post |
+| GET | `/feeds/search?q=term` | — | Keyword search |
+| POST | `/feeds/ai-search` | Yes | Natural-language search `{query, limit?}` → `{answer, answerSource, data[]}` with relevance |
+| GET | `/comments/:postId` | — | Comments for a post (newest first) |
+| GET | `/comments/count/:postId` | — | Comment count |
+| POST | `/comments/:postId` | Yes | Add a comment `{content}` |
+| PATCH | `/comments/:commentId` | Yes (author) | Edit your comment |
+| DELETE | `/comments/:commentId` | Yes (author) | Delete your comment |
+| GET | `/likes/:postId` | Optional | `{liked, count}` |
+| POST | `/likes/:postId` | Yes | Like a post |
+| DELETE | `/likes/:postId` | Yes | Unlike a post |
+| GET | `/profile/me` | Yes | Your profile + posts/liked/commented |
+| PATCH | `/profile/me` | Yes | Update `{name, about, image}` (email not editable here) |
+| GET | `/users-profile/:userId` | — | Public profile (no email) + posts |
 
-## 🗃️ Database Schema
+## Environment variables
 
-- **User**
-  - `id`, `email`, `created_at`
+| Variable | Required | Description |
+| --- | --- | --- |
+| `DATABASE_URL` | Yes | Neon **pooled** connection string (runtime) |
+| `DIRECT_URL` | Yes | Neon **direct** connection string (migrations) |
+| `BETTER_AUTH_SECRET` | Yes | Long random secret (`openssl rand -base64 32`) |
+| `SERVER_URL` | Yes | Public URL of this API, e.g. `https://devledger-api.onrender.com` |
+| `WEB_CLIENT_URL` | Yes | Frontend origin(s), comma-separated, e.g. `https://devledger-web.vercel.app` |
+| `PORT` | No | Injected by Render; defaults to 3000 |
+| `GEMINI_API_KEY` | No | Enables Gemini answers for AI search (free key from Google AI Studio) |
+| `GEMINI_MODEL` | No | Defaults to `gemini-2.5-flash` |
 
-- **Post**
-  - `id`, `title`, `content`, `user_id`, `created_at`
+The server refuses to start and names any missing required variables.
+See `.env.example`.
 
-- **Comment**
-  - `id`, `content`, `user_id`, `post_id`, `created_at`
+## Local setup
 
-- **Like**
-  - `id`, `user_id`, `post_id`, `created_at`
-
----
-
-## 🔌 API Endpoints
-
-### Authentication
-
-| Method | Endpoint       | Description       |
-|--------|----------------|-------------------|
-| POST   | `/signup`      | User registration |
-| POST   | `/login`       | User login        |
-
-### Posts
-
-| Method | Endpoint        | Description              |
-|--------|------------------|--------------------------|
-| GET    | `/posts`         | Get all posts            |
-| POST   | `/posts`         | Create a new post        |
-| GET    | `/posts/:id`     | Get post by ID           |
-| PATCH  | `/posts/:id`     | Update post by ID        |
-| DELETE | `/posts/:id`     | Delete post by ID        |
-
-### Comments
-
-| Method | Endpoint               | Description               |
-|--------|------------------------|---------------------------|
-| POST   | `/posts/:id/comments`  | Add comment to a post     |
-| GET    | `/posts/:id/comments`  | Get all comments for post |
-
-### Likes
-
-| Method | Endpoint           | Description           |
-|--------|--------------------|-----------------------|
-| POST   | `/posts/:id/like`  | Like or Unlike a post |
-| GET    | `/posts/:id/likes` | Get like count        |
-
----
-
-## 🚀 Getting Started
-
-### Prerequisites
-
-- Node.js (v18+)
-- Supabase Project (for Auth)
-- Neon.tech or PostgreSQL DB
-- Prisma CLI
-
-### Installation
+Prerequisites: Node.js 20+, a Postgres database (free Neon project works).
 
 ```bash
-git clone https://github.com/your-username/hackernews-clone.git
-cd hackernews-clone
 npm install
+cp .env.example .env   # fill in DATABASE_URL / DIRECT_URL / secret
+npm run db:migrate     # prisma migrate deploy
+npm run seed           # demo user + sample posts/comments/likes (idempotent)
+npm run dev            # http://localhost:3000
+```
+
+Frontend runs on http://localhost:4000 (see `devledger-web`).
+
+## Seed
+
+Creates the demo account through the real BetterAuth sign-up API (correct
+password hashing), a second author, ~10 posts, comments and cross-likes.
+Safe to re-run — existing rows are skipped.
+
+```bash
+# Against Neon, with the same env as production:
+DATABASE_URL="<neon pooled>" DIRECT_URL="<neon direct>" \
+BETTER_AUTH_SECRET="<render secret>" \
+SERVER_URL="https://devledger-api.onrender.com" \
+WEB_CLIENT_URL="https://devledger-web.vercel.app" \
+npm run seed
+```
+
+## Deployment (free tier, no card)
+
+**Database — Neon:** create a free project; copy the pooled URL to
+`DATABASE_URL` and the direct URL to `DIRECT_URL`.
+
+**API — Render (Free web service):**
+
+- Build command: `npm install && npm run build`
+- Start command: `npm run start:prod` (runs `prisma migrate deploy`, then starts)
+- Or deploy the included `Dockerfile` (Node 22, same start behaviour).
+- Set every required env var above. `SERVER_URL` must be the Render URL;
+  `WEB_CLIENT_URL` must be the Vercel URL.
+
+**Web — Vercel:** deploy `devledger-web` with
+`NEXT_PUBLIC_SERVER_URL=https://devledger-api.onrender.com`.
+
+Render free services sleep when idle — first request can take ~a minute;
+`/health` is handy for checking whether it is awake.
+
+## Scripts
+
+| Command | Description |
+| --- | --- |
+| `npm run dev` | Dev server with reload |
+| `npm run build` | Prisma generate + TypeScript build to `dist/` |
+| `npm run start` | Run the built server |
+| `npm run start:prod` | Migrate, then run (Render start command) |
+| `npm run seed` | Idempotent demo seed |
+| `npm run db:migrate` | `prisma migrate deploy` |
+
+## Author
+
+Built by [Mohammed Arif](https://github.com/Arifcodes11) as part of the
+Stack Lane Placement 360 program (Hacker News 2.0 minor project).

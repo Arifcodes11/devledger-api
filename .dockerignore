@@ -4,9 +4,11 @@ npm-debug.log
 yarn.lock
 .pnpm-debug.log
 
-# Ignore local environment files
+# Ignore local environment files (never bake secrets into the image)
 .env
 .env.*
+!.env.example
+.git
 
 # Ignore build output
 dist

@@ -1,10 +1,24 @@
+import { publicUserSelect } from "../../../extras/public-user";
 import { prismaClient } from "../../../integration/prisma";
 import { createUnsecureRoute } from "../../middleware/session-middleware";
-import "dotenv/config";
 
- export const searchRoute = createUnsecureRoute()
+export const searchRoute = createUnsecureRoute();
+
+// GET /feeds/search?q=keyword&limit=10&offset=0 — public search
 searchRoute.get("", async (context) => {
-  const { q: query, limit = "10", offset = "0" } = context.req.query();
+  const query = (context.req.query("q") ?? "").trim();
+  const rawLimit = parseInt(context.req.query("limit") ?? "10", 10);
+  const rawOffset = parseInt(context.req.query("offset") ?? "0", 10);
+  const limit = Number.isNaN(rawLimit) ? 10 : Math.min(Math.max(rawLimit, 1), 50);
+  const offset = Number.isNaN(rawOffset) ? 0 : Math.max(rawOffset, 0);
+
+  if (!query) {
+    return context.json({
+      success: true,
+      data: [],
+      meta: { count: 0, limit, offset },
+    });
+  }
 
   const searchResults = await prismaClient.post.findMany({
     where: {
@@ -13,32 +27,15 @@ searchRoute.get("", async (context) => {
         { text: { contains: query, mode: "insensitive" } },
       ],
     },
-    take: parseInt(limit),
-    skip: parseInt(offset),
-    orderBy: {
-      createdAt: "desc",
-    },
-    include: {
-      author: {
-        select: {
-          id: true,
-          name: true,
-          image: true,
-        },
-      },
-    },
+    take: limit,
+    skip: offset,
+    orderBy: { createdAt: "desc" },
+    include: { author: { select: publicUserSelect } },
   });
 
   return context.json({
     success: true,
     data: searchResults,
-    meta: {
-      count: searchResults.length,
-      limit: parseInt(limit),
-      offset: parseInt(offset),
-    },
+    meta: { count: searchResults.length, limit, offset },
   });
 });
-
-
-
