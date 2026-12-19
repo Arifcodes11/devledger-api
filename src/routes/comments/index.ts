@@ -7,6 +7,7 @@ import {
   createSecureRoute,
   createUnsecureRoute,
 } from "../middleware/session-middleware";
+import { rateLimit } from "../../extras/rate-limit";
 
 const commentSchema = z.object({
   content: z.string().trim().min(1, "Comment cannot be empty").max(2_000),
@@ -28,6 +29,7 @@ commentReadRoute.get("/:postId", async (context) => {
   const comments = await prismaClient.comment.findMany({
     where: { postId },
     orderBy: { createdAt: "desc" },
+    take: 500,
     include: { user: { select: publicUserSelect } },
   });
   return context.json(comments);
@@ -39,6 +41,7 @@ export const commentRoute = createSecureRoute();
 // POST /comments/:postId
 commentRoute.post(
   "/:postId",
+  rateLimit({ name: "create-comment", limit: 60, windowMs: 60 * 60_000, keyByUser: true }),
   zValidator("json", commentSchema),
   async (context) => {
     const { postId } = context.req.param();

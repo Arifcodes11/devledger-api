@@ -6,11 +6,11 @@ export const searchRoute = createUnsecureRoute();
 
 // GET /feeds/search?q=keyword&limit=10&offset=0 — public search
 searchRoute.get("", async (context) => {
-  const query = (context.req.query("q") ?? "").trim();
+  const query = (context.req.query("q") ?? "").trim().slice(0, 200);
   const rawLimit = parseInt(context.req.query("limit") ?? "10", 10);
   const rawOffset = parseInt(context.req.query("offset") ?? "0", 10);
   const limit = Number.isNaN(rawLimit) ? 10 : Math.min(Math.max(rawLimit, 1), 50);
-  const offset = Number.isNaN(rawOffset) ? 0 : Math.max(rawOffset, 0);
+  const offset = Number.isNaN(rawOffset) ? 0 : Math.min(Math.max(rawOffset, 0), 10_000);
 
   if (!query) {
     return context.json({

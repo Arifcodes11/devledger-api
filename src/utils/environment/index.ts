@@ -52,8 +52,14 @@ export const localDevOrigins = [
   "http://localhost:5173",
 ];
 
+// Only the production frontend, any explicitly configured frontend
+// origin(s), and localhost dev origins may call this API with credentials.
 export const allowedOrigins = Array.from(
-  new Set([...webClientUrls, serverUrl, ...localDevOrigins])
+  new Set([
+    "https://getdevledger.vercel.app",
+    ...webClientUrls,
+    ...localDevOrigins,
+  ])
 );
 
 export const port = process.env.PORT ? Number(process.env.PORT) : 3000;

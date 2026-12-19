@@ -3,6 +3,7 @@ import { z } from "zod";
 import { publicUserSelect } from "../../extras/public-user";
 import { prismaClient } from "../../integration/prisma";
 import { createSecureRoute } from "../middleware/session-middleware";
+import { rateLimit } from "../../extras/rate-limit";
 
 export const postsRoute = createSecureRoute();
 
@@ -12,7 +13,7 @@ const createPostSchema = z.object({
 });
 
 // POST /posts — create a post (authenticated)
-postsRoute.post("/", zValidator("json", createPostSchema), async (context) => {
+postsRoute.post("/", rateLimit({ name: "create-post", limit: 20, windowMs: 60 * 60_000, keyByUser: true }), zValidator("json", createPostSchema), async (context) => {
   const user = context.get("user");
   const { title, text } = context.req.valid("json");
 

@@ -20,6 +20,7 @@ unSecureUserRoute.get("/:userId", async (context) => {
       posts: {
         include: { author: { select: publicUserSelect } },
         orderBy: { createdAt: "desc" },
+        take: 100,
       },
     },
   });

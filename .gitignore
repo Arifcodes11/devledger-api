@@ -29,3 +29,6 @@ lerna-debug.log*
 .idea/shelf
 .yarn/
 !.yarn/releases
+
+# editor / OS / local env (additive)
+Thumbs.db

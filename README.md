@@ -151,6 +151,36 @@ free tiers because Azure's free subscription is time-limited (popular
 services free for 12 months, then pay-as-you-go) — this setup stays live
 long-term at no cost.
 
+## Security
+
+- **Auth:** BetterAuth email/password (8–128 chars), httpOnly session cookies
+  (`Secure; SameSite=None` cross-site in production), built-in auth rate
+  limiting plus Hono rate limits on sign-in (10/15 min/IP), sign-up
+  (10/hour/IP), post creation (20/hour/user), comments (60/hour/user) and
+  AI search (20/min/user). Rate-limit state is in-memory per instance —
+  suitable for the single free-tier instance; use a shared store to scale out.
+- **CORS:** credentialed requests only from `https://getdevledger.vercel.app`
+  (plus configured `WEB_CLIENT_URL` origins and localhost for development).
+- **Headers & limits:** security headers on every response (CSP `default-src
+  'none'`, X-Frame-Options DENY, nosniff, HSTS, no-referrer), 64 KB JSON body
+  limit, validated input lengths (Zod), capped pagination/search/profile lists.
+- **Authorization:** every mutation checks ownership (posts, comments, likes,
+  profile); public responses never expose user emails.
+- **Data:** Prisma parameterized queries only (no raw SQL), secrets only via
+  environment variables, generic 500 errors (no stack traces leaked).
+
+## Development & project structure
+
+Frontend: [devledger-web](https://github.com/Arifcodes11/devledger-web) — live app https://getdevledger.vercel.app
+
+| Document | Contents |
+| --- | --- |
+| [docs/PRINCIPLES.md](docs/PRINCIPLES.md) | Development principles (SOLID, DRY, KISS, YAGNI, 12-Factor, secure by design) |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Frontend/backend separation and repository layout |
+| [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) | Local setup, scripts and verification checklist |
+| [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) | Hosting, environment and rollback |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | How to contribute |
+
 ## Author
 
 Built by [Mohammed Arif](https://github.com/Arifcodes11).

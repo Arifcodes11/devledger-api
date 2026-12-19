@@ -17,14 +17,17 @@ userRoute.get("/me", async (context) => {
       posts: {
         include: { author: { select: publicUserSelect } },
         orderBy: { createdAt: "desc" },
+        take: 100,
       },
       Like: {
         include: { post: { select: { id: true, title: true } } },
         orderBy: { createdAt: "desc" },
+        take: 100,
       },
       Comment: {
         include: { post: { select: { id: true, title: true } } },
         orderBy: { createdAt: "desc" },
+        take: 100,
       },
     },
   });
@@ -63,7 +66,17 @@ const updateProfileSchema = z.object({
   name: z.string().trim().min(1).max(80).optional(),
   about: z.string().trim().max(500).nullable().optional(),
   image: z
-    .union([z.string().trim().url(), z.literal("")])
+    .union([
+      z
+        .string()
+        .trim()
+        .max(2048)
+        .url()
+        .refine((value) => /^https?:\/\//i.test(value), {
+          message: "Image URL must start with http:// or https://",
+        }),
+      z.literal(""),
+    ])
     .nullable()
     .optional(),
   // Email is intentionally not editable here: changing it must go through

@@ -3,6 +3,9 @@ import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { HTTPException } from "hono/http-exception";
 import { logger } from "hono/logger";
+import { secureHeaders } from "hono/secure-headers";
+import { bodyLimit } from "hono/body-limit";
+import { rateLimit } from "./extras/rate-limit";
 
 import { authenticationsRoute } from "./routes/authentications";
 import { commentReadRoute, commentRoute } from "./routes/comments";
@@ -33,6 +36,33 @@ app.use(
 );
 
 app.use("*", logger());
+
+// Security headers on every response (API returns JSON only).
+app.use(
+  "*",
+  secureHeaders({
+    xFrameOptions: "DENY",
+    xContentTypeOptions: "nosniff",
+    referrerPolicy: "no-referrer",
+    strictTransportSecurity: "max-age=31536000; includeSubDomains",
+    contentSecurityPolicy: { defaultSrc: ["'none'"], frameAncestors: ["'none'"] },
+    crossOriginResourcePolicy: "cross-site",
+  })
+);
+
+// Reject oversized JSON bodies early (largest legit payload is a 10k post).
+app.use(
+  "*",
+  bodyLimit({
+    maxSize: 64 * 1024,
+    onError: (c) => c.json({ message: "Request body too large" }, 413),
+  })
+);
+
+// Auth abuse protection: strict on credential endpoints, looser elsewhere.
+app.use("/authentication/sign-in/*", rateLimit({ name: "auth-signin", limit: 10, windowMs: 15 * 60_000 }));
+app.use("/authentication/sign-up/*", rateLimit({ name: "auth-signup", limit: 10, windowMs: 60 * 60_000 }));
+app.use("/authentication/*", rateLimit({ name: "auth", limit: 120, windowMs: 15 * 60_000 }));
 
 app.get("/", (c) =>
   c.json({ service: "devledger-api", status: "ok", health: "/health" })
