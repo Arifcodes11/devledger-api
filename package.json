@@ -14,7 +14,9 @@
     "postinstall": "prisma generate",
     "seed": "tsx -r dotenv/config scripts/seed.ts",
     "db:migrate": "prisma migrate deploy",
-    "db:validate": "prisma validate"
+    "db:validate": "prisma validate",
+    "typecheck": "tsc -p tsconfig.build.json --noEmit",
+    "test": "node --import tsx --test tests/smoke.test.ts"
   },
   "dependencies": {
     "@hono/node-server": "^1.14.1",
